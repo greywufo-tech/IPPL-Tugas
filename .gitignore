@@ -1,0 +1,43 @@
+# WalletWise - Git ignore
+# File yang tidak perlu/tidak aman ikut diunggah ke repository.
+
+# Kredensial & environment (app ini tidak memakai database/login,
+# tapi tetap jangan unggah file konfigurasi sensitif).
+.env
+.env.*
+!.env.example
+*.env
+config/*.local.php
+config/secrets*.php
+secrets.php
+*.key
+*.pem
+*.pfx
+*.p12
+
+# File penyimpanan lokal / database
+*.sqlite
+*.sqlite3
+*.db
+*.log
+wp-content/
+storage/logs/*
+
+# Editor & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+
+# Build / temp
+*.zip
+*.tmp
+*.bak
+*~
+node_modules/
+vendor/
+
+# Catatan: walletwise.zip tidak diunggah karena sudah ada versi aslinya
+# di folder (index.php, config/, includes/, assets/).
