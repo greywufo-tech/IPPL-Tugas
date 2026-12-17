@@ -19,9 +19,20 @@
 
     function setError(key, message) {
         const el = errorEl[key];
-        if (el) el.textContent = message || '';
+        if (el) {
+            el.textContent = message || '';
+            el.hidden = !message;
+        }
         const group = el ? el.closest('.form__group') : null;
         if (group) group.classList.toggle('has-error', Boolean(message));
+    }
+
+    function nominalErrorMessage(reason) {
+        if (reason === 'empty') return 'Nominal transaksi wajib diisi.';
+        if (reason === 'non-positive') return 'Nominal negatif atau nol tidak boleh dipakai.';
+        if (reason === 'min') return 'Nominal minimal Rp' + MIN.toLocaleString('id-ID') + '.';
+        if (reason === 'max') return 'Nominal maksimal Rp' + MAX.toLocaleString('id-ID') + '.';
+        return 'Nominal harus berupa angka bulat dan lebih besar dari nol.';
     }
 
     function parseNominal(value) {
@@ -68,12 +79,7 @@
     nominalInput.addEventListener('blur', function () {
         const r = parseNominal(nominalInput.value);
         if (!r.ok) {
-            let msg = 'Nominal harus berupa angka.';
-            if (r.reason === 'empty') msg = 'Nominal transaksi wajib diisi.';
-            else if (r.reason === 'non-positive') msg = 'Nominal negatif atau nol tidak boleh dipakai.';
-            else if (r.reason === 'min') msg = 'Nominal minimal Rp1.000.';
-            else if (r.reason === 'max') msg = 'Nominal maksimal Rp10.000.000.';
-            setError('nominal', msg);
+            setError('nominal', nominalErrorMessage(r.reason));
         } else {
             setError('nominal', '');
         }
@@ -92,18 +98,20 @@
         });
     });
 
+    walletInputs.forEach(function (checkbox) {
+        checkbox.addEventListener('change', function () {
+            const anyWallet = Array.prototype.some.call(walletInputs, function (cb) { return cb.checked; });
+            if (anyWallet) setError('wallets', '');
+        });
+    });
+
     // Validasi pilihan e-wallet saat submit (klien); PHP tetap penentu akhir.
     form.addEventListener('submit', function (event) {
         let valid = true;
 
         const nominalResult = parseNominal(nominalInput.value);
         if (!nominalResult.ok) {
-            let msg = 'Nominal harus berupa angka.';
-            if (nominalResult.reason === 'empty') msg = 'Nominal transaksi wajib diisi.';
-            else if (nominalResult.reason === 'non-positive') msg = 'Nominal negatif atau nol tidak boleh dipakai.';
-            else if (nominalResult.reason === 'min') msg = 'Nominal minimal Rp1.000.';
-            else if (nominalResult.reason === 'max') msg = 'Nominal maksimal Rp10.000.000.';
-            setError('nominal', msg);
+            setError('nominal', nominalErrorMessage(nominalResult.reason));
             valid = false;
         } else {
             setError('nominal', '');
@@ -133,6 +141,9 @@
 
     // Bersihkan error saat mengubah nominal.
     nominalInput.addEventListener('input', function () {
-        if (nominalInput.value.trim() !== '' && errorEl.nominal) errorEl.nominal.textContent = '';
+        if (errorEl.nominal && !errorEl.nominal.hidden) {
+            const r = parseNominal(nominalInput.value);
+            setError('nominal', r.ok ? '' : nominalErrorMessage(r.reason));
+        }
     });
 })();

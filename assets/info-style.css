@@ -1,0 +1,216 @@
+/* WalletWise: style tambahan khusus halaman info (info.php). */
+
+.section--results { background: #fff; }
+
+.sub-h {
+    font-size: 1.35rem;
+    color: var(--navy-900);
+    margin: 2.5rem 0 1rem;
+    letter-spacing: -0.01em;
+}
+.sub-h:first-of-type { margin-top: 1.5rem; }
+
+.disclaimer-info {
+    background: var(--blue-50);
+    border-color: var(--blue-300);
+    color: var(--navy-800);
+    border-radius: var(--radius-sm);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.75rem;
+}
+
+.wallets-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.wallet-info-card {
+    background: #fff;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    box-shadow: var(--shadow-sm);
+}
+.wallet-info-card__badge {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--w, var(--blue-500));
+    color: #fff;
+    font-weight: 800;
+    font-size: 1.2rem;
+    margin-bottom: 0.75rem;
+}
+.wallet-info-card__nama {
+    margin: 0 0 0.5rem;
+    color: var(--navy-900);
+    font-size: 1.2rem;
+}
+.wallet-info-card__intro {
+    margin: 0 0 1rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+.wallet-info-card__list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.wallet-info-card__list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    border-bottom: 1px dashed var(--line);
+    padding-bottom: 0.5rem;
+    font-size: 0.92rem;
+}
+.wallet-info-card__list li:last-child { border-bottom: 0; }
+.wallet-info-card__list span:first-child { color: var(--navy-800); font-weight: 600; }
+.wallet-info-card__list span:last-child {
+    color: var(--green);
+    font-weight: 600;
+    text-align: right;
+}
+.wallet-info-card__list li:has(span:last-child:empty) { display: none; }
+.wallet-info-card__list li span:last-child[value="tidak didukung"] { color: var(--red); }
+
+.tariff-table-wrap {
+    overflow-x: auto;
+    margin-top: 1rem;
+}
+.tariff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+.tariff-table th,
+.tariff-table td {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+}
+.tariff-table thead th {
+    background: var(--blue-50);
+    color: var(--navy-800);
+    font-weight: 700;
+    font-size: 0.88rem;
+}
+.tariff-table tbody th {
+    color: var(--navy-800);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+.wallet-mini-badge {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--w, var(--blue-500));
+    color: #fff;
+    font-weight: 800;
+    font-size: 0.85rem;
+    flex: none;
+}
+.tariff-cell {
+    font-variant-numeric: tabular-nums;
+}
+.tariff-biaya {
+    font-weight: 700;
+    color: var(--navy-800);
+    display: block;
+}
+.tariff-diskon {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--green);
+    margin-top: 0.15rem;
+}
+.tariff-na {
+    color: var(--muted);
+}
+
+.info-list {
+    list-style: none;
+    padding: 0;
+    margin: 0.75rem 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+.info-list li {
+    padding: 0.75rem 1rem;
+    background: var(--blue-50);
+    border: 1px solid var(--blue-300);
+    border-radius: var(--radius-sm);
+}
+.info-list li strong { color: var(--navy-900); }
+.info-list li span:last-child { color: var(--muted); }
+
+.bva-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    font-size: 0.95rem;
+}
+.bva-table th,
+.bva-table td {
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: middle;
+}
+.bva-table thead th { background: var(--blue-50); color: var(--navy-800); font-weight: 700; }
+.bva-table tbody tr:last-child td { border-bottom: 0; }
+.bva-table td:nth-child(2) { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--navy-800); }
+.bva-table td:nth-child(3) {
+    font-weight: 700;
+    text-align: center;
+}
+.bva-table td:nth-child(3)::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 0.4rem;
+    background: var(--red);
+    vertical-align: middle;
+}
+.bva-table td:nth-child(3):contains("Diterima") { /* CSS-only tidak bisa; gunakan class via PHP jika perlu */ }
+
+.bva-table td.bva-accept { color: var(--green); }
+.bva-table td.bva-accept::before { background: var(--green); }
+.bva-table td.bva-reject { color: var(--red); }
+.bva-table td.bva-reject::before { background: var(--red); }
+
+.info-footer-links { margin-top: 2.5rem; }
+
+@media (max-width: 640px) {
+    .tariff-table th,
+    .tariff-table td { padding: 0.6rem 0.75rem; font-size: 0.88rem; }
+    .wallet-info-card__list { flex-direction: column; gap: 0.35rem; }
+    .wallet-info-card__list li {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.15rem;
+    }
+    .wallet-info-card__list li span:last-child { text-align: left; }
+}

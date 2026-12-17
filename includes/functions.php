@@ -152,6 +152,10 @@ function proses_rekomendasi(array $input): array
     $hasil['input'] = $nominalRaw;
     $hasil['jenis'] = $jenis;
 
+    $data = wallet_data();
+    $minN = (int) $data['nominal_min'];
+    $maxN = (int) $data['nominal_max'];
+
     // ---- Validasi jenis transaksi ----
     if ($jenis === '') {
         $hasil['errors']['jenis'] = 'Jenis transaksi wajib dipilih.';
@@ -169,18 +173,22 @@ function proses_rekomendasi(array $input): array
         }
     }
 
-    // ---- Validasi nominal ----
+    // ---- Validasi nominal (server-side, sesuai BVA) ----
     if ($nominalRaw === '') {
         $hasil['errors']['nominal'] = 'Nominal transaksi wajib diisi.';
     } else {
         $nominal = parse_nominal($nominalRaw);
 
         if ($nominal === null) {
-            $hasil['errors']['nominal'] = 'Nominal harus berupa angka dan lebih besar dari nol.';
-        } elseif ($nominal < $data['nominal_min']) {
-            $hasil['errors']['nominal'] = 'Nominal minimal Rp1.000.';
-        } elseif ($nominal > $data['nominal_max']) {
-            $hasil['errors']['nominal'] = 'Nominal maksimal Rp10.000.000.';
+            $hasil['errors']['nominal'] = 'Nominal harus berupa angka bulat dan lebih besar dari nol.';
+        } elseif ($nominal < $minN) {
+            $hasil['errors']['nominal'] = 'Nominal tidak valid: di bawah Rp' . number_format($minN, 0, ',', '.') . ' (minimum ' . rupiah($minN) . ').';
+        } elseif ($nominal > $maxN) {
+            $hasil['errors']['nominal'] = 'Nominal tidak valid: di atas Rp' . number_format($maxN, 0, ',', '.') . ' (maksimum ' . rupiah($maxN) . ').';
+        } elseif ($nominal < $minN) {
+            $hasil['errors']['nominal'] = 'Nominal minimal Rp' . number_format($minN, 0, ',', '.') . '.';
+        } elseif ($nominal > $maxN) {
+            $hasil['errors']['nominal'] = 'Nominal maksimal Rp' . number_format($maxN, 0, ',', '.') . '.';
         }
     }
 
@@ -220,6 +228,169 @@ function proses_rekomendasi(array $input): array
     $hasil['simpanan'] = $terendah;
 
     return $hasil;
+}
+
+/**
+ * Riwayat perbandingan (disimpan di session).
+ * Wheelchair-friendly: penyimpanan sementara sampai ada database.
+ */
+function history_key(): string
+{
+    return 'walletwise.history';
+}
+
+/**
+ * Tambahkan satu entri riwayat.
+ */
+function history_add(array $entry): void
+{
+    $list = history_list();
+    $entry = [
+        'id'            => bin2hex(random_bytes(8)),
+        'jenis'        => $entry['jenis'] ?? '',
+        'nominal'      => isset($entry['nominal']) ? (int) $entry['nominal'] : 0,
+        'wallets'      => $entry['wallets'] ?? [],
+        'rekomendasi'  => $entry['rekomendasi'] ?? [],
+        'simpanan'     => isset($entry['simpanan']) ? (int) $entry['simpanan'] : 0,
+        'tgl'          => date('Y-m-d H:i:s'),
+    ];
+    $list[] = $entry;
+    $_SESSION[history_key()] = $list;
+}
+
+/**
+ * Ambil seluruh riwayat (baru ke lama).
+ */
+function history_list(): array
+{
+    if (isset($_SESSION[history_key()]) && is_array($_SESSION[history_key()])) {
+        $list = $_SESSION[history_key()];
+    } else {
+        $list = [];
+    }
+    return array_reverse($list);
+}
+
+/**
+ * Hapus seluruh riwayat.
+ */
+function history_clear(): void
+{
+    unset($_SESSION[history_key()]);
+}
+
+/**
+ * Hapus satu entri berdasarkan id.
+ */
+function history_delete(string $id): void
+{
+    $list = history_list();
+    $_SESSION[history_key()] = array_values(array_filter(
+        $list,
+        static fn(array $e): bool => ($e['id'] ?? '') !== $id
+    ));
+    if (empty($_SESSION[history_key()])) {
+        unset($_SESSION[history_key()]);
+    }
+}
+
+/**
+ * Permintaan riwayat dibatalkan (nama transaksi / label).
+ */
+function history_entry_has_valid_result(array $entry): bool
+{
+    return !empty($entry['rekomendasi']);
+}
+
+/**
+ * Render ringkasan riwayat dalam bentuk HTML.
+ * Dipanggil dari index.php.
+ */
+function render_history(array $history): string
+{
+    if (empty($history)) {
+        return '<p class="history-empty">Belum ada riwayat perbandingan. Hasil perbandingan akan muncul di sini setelah Anda melakukan rekomendasi.</p>';
+    }
+
+    $rows = '';
+    foreach ($history as $idx => $e) {
+        $labelJenis = wallet_data()['transaction_types'][$e['jenis']] ?? $e['jenis'];
+        $recCount = count($e['rekomendasi'] ?? []);
+
+        $recris = '';
+        if ($recCount > 0) {
+            $recNames = array_column($e['rekomendasi'], 'nama');
+            if ($recCount > 1) {
+                $recris = '<strong>' . count($e['rekomendasi']) . ' e-wallet terendah</strong>: ' . implode(', ', $recNames);
+            } else {
+                $recris = '<strong>Rekomendasi:</strong> ' . htmlspecialchars(reset($recNames), ENT_QUOTES, 'UTF-8');
+            }
+            $recris .= ' &mdash; biaya terendah <strong>' . rupiah((int) ($e['simpanan'] ?? 0)) . '</strong>';
+        }
+
+        $deleteUrl = htmlspecialchars(
+            strtok($_SERVER['REQUEST_URI'], '?') . '?delete_history=' . ($e['id'] ?? ''),
+            ENT_QUOTES, 'UTF-8'
+        );
+
+        $safeLabelJenis = htmlspecialchars($labelJenis, ENT_QUOTES, 'UTF-8');
+        $safeTanggal = htmlspecialchars((string) ($e['tgl'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $walletRows = '';
+
+        if (!empty($e['wallets'])) {
+            foreach ($e['wallets'] as $w) {
+                $warna = htmlspecialchars((string) ($w['warna'] ?? ''), ENT_QUOTES, 'UTF-8');
+                $logo = htmlspecialchars((string) ($w['logo'] ?? ''), ENT_QUOTES, 'UTF-8');
+                $diskon = (int) ($w['diskon'] ?? 0) > 0
+                    ? '-' . rupiah((int) $w['diskon'])
+                    : 'Tidak ada';
+
+                $walletRows .= '<li>
+            <span class="history-detail-list__wallet" style="--w:' . $warna . '">' . $logo . '</span>
+            <span class="history-detail-list__biaya">Biaya administrasi: ' . rupiah((int) ($w['biaya_admin'] ?? 0)) . '</span>
+            <span class="history-detail-list__diskon">Diskon simulasi: ' . htmlspecialchars($diskon, ENT_QUOTES, 'UTF-8') . '</span>
+            <span class="history-detail-list__total">Total: ' . rupiah((int) ($w['total'] ?? 0)) . '</span>';
+
+                if (($w['status'] ?? '') === 'rekomendasi') {
+                    $walletRows .= '<span class="badge badge--rec">★ Rekomendasi</span>';
+                }
+
+                $walletRows .= '</li>';
+            }
+            $walletRows = '<ul class="history-detail-list">' . $walletRows . '</ul>';
+        }
+
+        $rows .= '<article class="history-entry">
+  <div class="history-entry__top">
+    <div class="history-entry__info">
+      <span class="history-entry__badge">#' . ($idx + 1) . '</span>
+      <span class="history-entry__label">' . $safeLabelJenis . '</span>
+      <span class="history-entry__nominal">' . rupiah((int) ($e['nominal'] ?? 0)) . '</span>
+      <time class="history-entry__tgl" datetime="' . $safeTanggal . '">' . $safeTanggal . '</time>
+    </div>
+    <div class="history-entry__meta">' . $recris . '</div>
+  </div>
+  <div class="history-entry__detail">
+    ' . $walletRows . '
+    <div class="history-entry__actions">
+      <a class="btn btn--tiny btn--ghost" href="' . $deleteUrl . '" role="button"
+         aria-label="Hapus riwayat ini">Hapus riwayat</a>
+    </div>
+  </div>
+</article>';
+      }
+
+    return '<div class="history-box">
+  <div class="history-box__head">
+    <h2>Riwayat Perbandingan</h2>
+    <p class="hint">Riwayat tersimpan sementara di peramban (session). Hilang bila peramban di-reset.</p>
+    <form method="post" action="" class="history-box__clear-form">
+      <input type="hidden" name="clear_history" value="1">
+      <button type="submit" class="btn btn--tiny btn--ghost">Hapus seluruh riwayat</button>
+    </form>
+  </div>
+  ' . $rows . '
+</div>';
 }
 
 /**

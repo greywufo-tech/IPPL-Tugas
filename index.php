@@ -41,7 +41,30 @@ if (!is_array($oldWallets)) {
     $oldWallets = [$oldWallets];
 }
 $oldWallets = array_values(array_intersect($oldWallets, array_keys($data['wallets'])));
+
+// Tangani penghapusan riwayat (satu entri atau seluruh riwayat).
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['delete_history'])) {
+    $delId = (string) ($_GET['delete_history'] ?? '');
+    if ($delId !== '' && preg_match('/^[a-f0-9]{16}$/', $delId)) {
+        history_delete($delId);
+        // Refresh halaman agar terhapus dari tampilan.
+        header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?') . '?' . http_build_query($_GET));
+        exit;
+    }
+}
+
+// Hapus seluruh riwayat lewat form di dalam render_history.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clear_history']) && $_POST['clear_history'] === '1') {
+    history_clear();
+    header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?'));
+    exit;
+}
 $showResults = $submitted && $errorGlobal === '';
+
+// Tab sederhana untuk fokus ke riwayat (tanpa form).
+$tab = (string) ($_GET['tab'] ?? '');
+$showHistoryOnly = ($tab === 'riwayat');
+
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -54,10 +77,11 @@ $showResults = $submitted && $errorGlobal === '';
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/history-style.css">
 </head>
 <body>
 
-<a class="skip-link" href="#form-rekomendasi">Lewati ke form</a>
+<a class="skip-link" href="index.php#form-rekomendasi">Lewati ke form</a>
 
 <header class="navbar">
     <div class="container navbar__inner">
@@ -65,8 +89,10 @@ $showResults = $submitted && $errorGlobal === '';
             <span class="brand__logo" aria-hidden="true">W</span>
             <span class="brand__text">Wallet<em>Wise</em></span>
         </a>
-        <nav class="nav" aria-label="Navigasi utama">
-            <a href="#form-rekomendasi">Cek Biaya</a>
+                    <nav class="nav" aria-label="Navigasi utama">
+            <a href="index.php#form-rekomendasi">Cek Biaya</a>
+            <a href="index.php?tab=riwayat">Riwayat</a>
+            <a href="info.php">Informasi E-Wallet</a>
             <a href="#cara-pakai">Cara Pakai</a>
             <a href="#metode">Metode</a>
         </nav>
@@ -85,7 +111,7 @@ $showResults = $submitted && $errorGlobal === '';
                     di GoPay, DANA, OVO, dan ShopeePay dalam satu tempat — tanpa login.
                 </p>
                 <div class="hero__actions">
-                    <a class="btn btn--primary" href="#form-rekomendasi">Mulai cek biaya</a>
+                    <a class="btn btn--primary" href="index.php#form-rekomendasi">Mulai cek biaya</a>
                     <a class="btn btn--ghost" href="#cara-pakai">Lihat cara pakai</a>
                 </div>
                 <p class="hero__note">
@@ -105,6 +131,7 @@ $showResults = $submitted && $errorGlobal === '';
     </section>
 
     <!-- Form rekomendasi -->
+    <?php if (!$showHistoryOnly): ?>
     <section class="section" id="form-rekomendasi">
         <div class="container">
             <div class="section__head">
@@ -116,7 +143,7 @@ $showResults = $submitted && $errorGlobal === '';
                 <div class="alert alert--error" role="alert"><?= htmlspecialchars($errorGlobal, ENT_QUOTES, 'UTF-8') ?></div>
             <?php endif; ?>
 
-            <form method="post" action="index.php" class="card form" id="rekomendasi-form" novalidate>
+            <form method="post" action="index.php#hasil" class="card form" id="rekomendasi-form" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
                 <div class="form__row">
@@ -131,9 +158,7 @@ $showResults = $submitted && $errorGlobal === '';
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <?php if (isset($hasil['errors']['jenis'])): ?>
-                            <p class="error-msg" id="err-jenis"><?= htmlspecialchars($hasil['errors']['jenis'], ENT_QUOTES, 'UTF-8') ?></p>
-                        <?php endif; ?>
+                        <p class="error-msg" id="err-jenis" role="alert" <?= isset($hasil['errors']['jenis']) ? '' : 'hidden' ?>><?= htmlspecialchars($hasil['errors']['jenis'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
                     </div>
 
                     <div class="form__group <?= isset($hasil['errors']['nominal']) ? 'has-error' : '' ?>">
@@ -152,9 +177,7 @@ $showResults = $submitted && $errorGlobal === '';
                                 aria-describedby="hint-nominal err-nominal">
                         </div>
                         <p class="hint" id="hint-nominal">Rentang Rp1.000 – Rp10.000.000. Pisahkan ribuan dengan titik atau koma.</p>
-                        <?php if (isset($hasil['errors']['nominal'])): ?>
-                            <p class="error-msg" id="err-nominal"><?= htmlspecialchars($hasil['errors']['nominal'], ENT_QUOTES, 'UTF-8') ?></p>
-                        <?php endif; ?>
+                        <p class="error-msg" id="err-nominal" role="alert" <?= isset($hasil['errors']['nominal']) ? '' : 'hidden' ?>><?= htmlspecialchars($hasil['errors']['nominal'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
                     </div>
                 </div>
 
@@ -177,9 +200,7 @@ $showResults = $submitted && $errorGlobal === '';
                         <button type="button" class="btn btn--tiny" data-select-all="true">Pilih semua</button>
                         <button type="button" class="btn btn--tiny btn--ghost" data-select-all="false">Batal pilih</button>
                     </div>
-                    <?php if (isset($hasil['errors']['wallets'])): ?>
-                        <p class="error-msg" id="err-wallets"><?= htmlspecialchars($hasil['errors']['wallets'], ENT_QUOTES, 'UTF-8') ?></p>
-                    <?php endif; ?>
+                    <p class="error-msg" id="err-wallets" role="alert" <?= isset($hasil['errors']['wallets']) ? '' : 'hidden' ?>><?= htmlspecialchars($hasil['errors']['wallets'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
                 </fieldset>
 
                 <div class="form__footer">
@@ -189,9 +210,23 @@ $showResults = $submitted && $errorGlobal === '';
             </form>
         </div>
     </section>
+    <?php endif; ?>
 
     <!-- Hasil -->
-    <?php if ($showResults): ?>
+                <?php
+            // Simpan riwayat bila rekomendasi berhasil.
+            if ($showResults && !empty($hasil['wallets'])): 
+                history_add([
+                    'jenis'       => $hasil['jenis'],
+                    'nominal'     => $hasil['nominal'],
+                    'wallets'     => $hasil['wallets'],
+                    'rekomendasi' => $hasil['rekomendasi'],
+                    'simpanan'    => $hasil['simpanan'],
+                ]); 
+            endif; 
+            ?>
+
+            <?php if ($showResults): ?>
         <section class="section section--results" id="hasil" aria-live="polite">
             <div class="container">
                 <?php if (empty($hasil['errors']) && empty($hasil['wallets'])): ?>
@@ -282,6 +317,31 @@ $showResults = $submitted && $errorGlobal === '';
                         </p>
                     </div>
                 <?php endif; ?>
+
+                <!-- Riwayat perbandingan -->
+                <?= render_history(history_list()) ?>
+            </div>
+        </section>
+    <?php elseif ($showHistoryOnly): ?>
+        <section class="section section--results">
+            <div class="container">
+                <div class="section__head">
+                    <h2>Riwayat Perbandingan</h2>
+                    <p>Riwayat sementara dari hasil perbandingan yang pernah Anda buat.</p>
+                </div>
+                <?php if (empty(history_list())): ?>
+                    <div class="card alert alert--info">
+                        Belum ada riwayat. Kembali ke form dan buat perbandingan pertama.
+                    </div>
+                    <div class="history-empty" style="text-align:center;margin-top:1rem;">
+                        <a class="btn btn--primary" href="index.php">Kembali ke form rekomendasi</a>
+                    </div>
+                <?php else: ?>
+                    <?= render_history(history_list()) ?>
+                    <div class="history-empty" style="text-align:center;margin-top:1rem;">
+                        <a class="btn btn--ghost" href="index.php">Kembali ke form rekomendasi</a>
+                    </div>
+                <?php endif; ?>
             </div>
         </section>
     <?php elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $errorGlobal !== ''): ?>
@@ -360,7 +420,7 @@ $showResults = $submitted && $errorGlobal === '';
             </p>
         </div>
         <div class="footer__links">
-            <a href="#form-rekomendasi">Cek biaya</a>
+            <a href="index.php#form-rekomendasi">Cek biaya</a>
             <a href="#cara-pakai">Cara pakai</a>
             <a href="#metode">Metode</a>
         </div>

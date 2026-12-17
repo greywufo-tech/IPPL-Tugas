@@ -67,4 +67,21 @@ return [
     // Batas nominal transaksi (sesuai kebutuhan aplikasi).
     'nominal_min' => 1000,
     'nominal_max' => 10000000,
+
+    // Label skenario Boundary Value Analysis (BVA) untuk dokumentasi & pesan error.
+    // Sesuai tugas UTS: 6 skenario di antar muka nominal_min dan nominal_max.
+    'bva' => [
+        // skenario 1
+        ['nilai' => 999,       'hasil' => 'Ditolak', 'alasan' => 'di bawah nominal minimum'],
+        // skenario 2
+        ['nilai' => 1000,      'hasil' => 'Diterima', 'alasan' => 'tepat di nominal minimum'],
+        // skenario 3
+        ['nilai' => 1001,      'hasil' => 'Diterima', 'alasan' => 'di dalam rentang'],
+        // skenario 4
+        ['nilai' => 9999999,   'hasil' => 'Diterima', 'alasan' => 'di dalam rentang'],
+        // skenario 5
+        ['nilai' => 10000000,  'hasil' => 'Diterima', 'alasan' => 'tepat di nominal maksimum'],
+        // skenario 6
+        ['nilai' => 10000001,  'hasil' => 'Ditolak', 'alasan' => 'di atas nominal maksimum'],
+    ],
 ];
